@@ -13,8 +13,9 @@ The core stack is wired up and **must be used** for the concerns below:
 
 - **drift** (`drift`) — local SQLite store (library, watch history, storage config);
   schema + `AppDatabase` in [lib/src/data/db/database.dart](lib/src/data/db/database.dart).
-  This is the only persistence layer — there is **no** remote/Supabase backend; the app
-  is single-machine and single-trust-boundary (no auth, no RLS).
+  This is the only persistence layer for app data — there is **no** remote/Supabase data
+  backend; the app is single-machine and single-trust-boundary (no auth, no RLS). The one
+  exception is the write-only **cloud error log** (see Error Handling).
 - **injectable + get_it** — dependency injection; container in
   [lib/src/injection.dart](lib/src/injection.dart). All services and singletons register
   here (see Services).
@@ -253,7 +254,7 @@ try {
 ```
 
 It appends human-readable entries to local text logs under `<app-support>/logs/` (shown in
-the Settings screen — there's no remote backend). Each launch writes a **pair**:
+the Settings screen). Each launch writes a **pair**:
 `couch_roach-<stamp>.log` (everything) and `couch_roach-<stamp>.errors.log` (warnings and
 errors only); the last 10 launches are kept and older ones pruned at startup. **`info` is
 verbose-only** — routine tracing is dropped unless "Verbose logging" is on in Settings
@@ -264,6 +265,14 @@ must see. Uncaught framework/async errors are captured automatically: `main()` i
 (`Class.operation`) so entries are traceable. Capture any `BuildContext`-derived objects
 (`ScaffoldMessenger`, `GoRouter`) before an `await` when the widget may be unmounted by the time
 the call returns.
+
+**Cloud error log.** When `CLOUD_LOG_URL` / `CLOUD_LOG_KEY` are set (`dart_define.json`),
+`CloudLogSink` ([cloud_log_sink.dart](lib/src/core/logging/cloud_log_sink.dart)) also copies every
+`warn`/`logError` — never `info` — to the `public.app_logs` table in the **couch-roach Supabase
+project** (schema: [tool/supabase/app_logs.sql](tool/supabase/app_logs.sql)), tagged with machine
+and launch id. The publishable key is insert-only (RLS, no read policy); read the table through the
+Supabase tools when chasing a bug. Batched, capped, and repeat-limited; never put secrets in a log
+message, since it leaves the machine.
 
 ---
 

@@ -20,6 +20,22 @@ drop the rest._
 
 _Aim for one task here at a time._
 
+### Cloud error log (Supabase `app_logs`) · `p2`
+
+- [ ] Copy warnings/errors to a hosted table so they can be read off-machine (by Claude via the
+  Supabase tools, or from another PC). Chosen over a synced app database: logs only.
+- **Implemented (app side):** `CloudLogSink` (`lib/src/core/logging/cloud_log_sink.dart`) fed by a
+  new `ErrorLogService.remote` hook — warn/error only (never `info`), structured fields + machine
+  + launch id, batched (15s / 50 rows), buffer capped at 500, same source+message ≤5×/launch,
+  failures re-queued and logged locally at `info` only (no recursion). Off unless
+  `CLOUD_LOG_URL` + `CLOUD_LOG_KEY` are set; flushed on window close. Tests added.
+- **Schema:** `tool/supabase/app_logs.sql` — RLS on, insert-only policy for the publishable key
+  (no read), 30-day purge via pg_cron.
+- **Blocked on:** the `couch-roach` Supabase project, in the **Professional Bad Guys** org (the
+  user's choice) — that org isn't visible to the Supabase connector yet (only GobbleGo). Once it
+  is (or the project exists), apply the SQL and add the URL + publishable key to the
+  git-crypt'd `dart_define.json`.
+
 ### Landing tiles missing poster art · `p2`
 
 - [ ] Many landing-page tiles render without a poster even when another tile of the same show has
@@ -773,6 +789,50 @@ breaking every few weeks.
 ## Backlog
 
 _Captured but not yet queued for current work._
+
+### PC as host: local HTTP API + file streaming · `p3`
+
+- [ ] Foundation for any second device. A `dart:io` HttpServer inside Couch Roach: JSON API over
+  library / watch history / saved titles (+ write-back of progress), and video files with HTTP
+  range requests (libmpv streams + seeks over HTTP). Bind to LAN/Tailscale only, shared-token
+  auth. Testable from a browser before any client exists. Makes a synced cloud DB unnecessary:
+  other devices read/write through the PC.
+
+### Android client (talks to the PC host) · `p4`
+
+- [ ] Same Flutter codebase; `flutter create --platforms=android .`. media_kit already supports
+  Android (`media_kit_libs_android_video`), so the player isn't a blocker. Add HTTP-backed
+  implementations of the repository interfaces (`LibraryRepository`, `WatchHistoryRepository`,
+  …) next to the drift ones; phone/touch layout (screens are 10-foot today); guard the
+  Windows-only pieces (SMTC, window_manager, WM_APPCOMMAND, qBittorrent/Jackett/VPN sidecars).
+  Away from home via Tailscale (free personal plan) — a private tunnel, not a torrent VPN; the
+  phone never torrents. Caveat: home upload speed caps remote streaming; big 4K files over
+  mobile data won't be smooth (no realistic live transcode on this GPU). Depends on the PC host.
+
+### Download-to-phone for offline viewing · `p4`
+
+- [ ] On the Android client: copy an episode/movie from the PC host to phone storage while at
+  home; play locally; sync watch progress back when reconnected. Depends on the Android client.
+
+### Linux packaging · `p4`
+
+- [ ] Mostly works already (dev/testing ran on Linux; Windows-only code is behind
+  `Platform.isWindows`; qBittorrent-nox exists natively). Remaining: sidecar provisioning for
+  Linux (qBittorrent-nox, Jackett, ffmpeg/ffprobe/yt-dlp), packaging (AppImage/.deb), a CI
+  build job.
+
+### Standalone Android (torrenting on the phone) — not planned · `p4`
+
+- [ ] Recorded for completeness: possible (`libtorrent_flutter`, FFI, GPL-3, built-in HTTP
+  streaming), but Jackett can't run on Android, it needs a phone VPN, foreground service and
+  phone storage management. Low value next to the client model above.
+
+### Synced app database across machines (Turso etc.) — not planned · `p4`
+
+- [ ] Turso embedded replicas / Turso Sync are the slimmest SQLite-in-the-cloud fit for drift,
+  but `drift_libsql` is a 0.1.0 community package, Turso Sync's conflict resolution was
+  immature, and most rows (file paths, storage roots) are machine-specific anyway. The PC-host
+  model covers the "same records on another device" need without sync.
 
 ### perf: pause torrent activity during playback (weak box) · `p3`
 

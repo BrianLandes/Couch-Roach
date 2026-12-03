@@ -12,8 +12,8 @@ enum LogLevel { info, warning, error }
 /// — `getIt<ErrorLogService>().logError(e, stackTrace: st, source: 'X.op')` — and
 /// the app's global handlers route uncaught framework/async errors through it too
 /// (wired in main()). Entries are appended to human-readable text logs the user
-/// can find locally (there's no remote backend — this is the single-machine
-/// equivalent of the Supabase error table in the sibling projects).
+/// can find locally; warnings and errors are also copied to [remote] (the
+/// Supabase-backed `CloudLogSink`) when a cloud log is configured.
 ///
 /// **Two files per launch**, under `<app-support>/logs/`:
 ///
@@ -51,6 +51,19 @@ class ErrorLogService {
   /// Note: [init] runs before settings are loaded, so the handful of `info`
   /// entries emitted during early startup are dropped even with the setting on.
   bool verbose = false;
+
+  /// Extra destination for warnings and errors — the cloud log
+  /// (`CloudLogSink.add`), wired in main() when configured. Takes the entry's
+  /// structured fields, not the formatted line. Never receives `info`.
+  void Function(
+          ({
+            DateTime at,
+            String level,
+            String? source,
+            String message,
+            String? stack,
+          }) entry)?
+      remote;
 
   File? _file;
   File? _errorFile;
@@ -109,6 +122,21 @@ class ErrorLogService {
     var entry = line.toString();
     if (stackTrace != null) entry = '$entry\n$stackTrace';
     _emit(entry, level);
+
+    final remote = this.remote;
+    if (remote != null && level != LogLevel.info) {
+      try {
+        remote((
+          at: DateTime.now(),
+          level: level == LogLevel.error ? 'error' : 'warn',
+          source: source,
+          message: error == null ? message : '$message  :: $error',
+          stack: stackTrace?.toString(),
+        ));
+      } catch (_) {
+        // A remote sink must never break local logging.
+      }
+    }
   }
 
   /// Opt-in entry point for other systems.

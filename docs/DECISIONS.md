@@ -180,8 +180,10 @@ helpers, `AppTheme.dark`, and a component gallery at `Routes.styleShowcase`
 (`/style`). Full guide: `docs/STYLE.md`. Rule: use tokens, never hardcode.
 
 ## Error logging
-No remote backend (unlike the sibling projects' Supabase error table), so errors
-go to **local text logs** under `<app-support>/logs/`. Each launch writes a pair —
+Errors go to **local text logs** under `<app-support>/logs/`, and — when configured — warnings
+and errors are also copied to a write-only Supabase table (`public.app_logs`, couch-roach project)
+by `CloudLogSink`, so they can be read off-machine. That table is the only remote store; app data
+stays in local drift. Each launch writes a pair —
 `couch_roach-<stamp>.log` (everything) and `couch_roach-<stamp>.errors.log`
 (warnings/errors only) — rather than one ever-growing file; the newest 10
 launches are kept and older sessions pruned on startup. `info`-level tracing is

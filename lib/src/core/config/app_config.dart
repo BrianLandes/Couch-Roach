@@ -26,6 +26,12 @@ class AppConfig {
   static const String alexaInboxToken =
       String.fromEnvironment('ALEXA_INBOX_TOKEN');
 
+  /// Cloud error log (Supabase): the project's API URL and its *publishable*
+  /// key. The key can only insert into the log table (row-level security), so
+  /// it is low-risk, but it still comes from `--dart-define` like every key.
+  static const String cloudLogUrlValue = String.fromEnvironment('CLOUD_LOG_URL');
+  static const String cloudLogKeyValue = String.fromEnvironment('CLOUD_LOG_KEY');
+
   // Every value a service reads is exposed as an **instance** getter over the
   // `--dart-define` constant above, and services take an [AppConfig] as a
   // constructor dependency (registered in `RegisterModule`) rather than
@@ -45,4 +51,15 @@ class AppConfig {
 
   /// Shared secret for the Worker. Never log this.
   String get inboxToken => alexaInboxToken;
+
+  /// True only when both cloud-log values are set — otherwise warnings and
+  /// errors stay in the local log files only.
+  bool get hasCloudLog =>
+      cloudLogUrlValue.isNotEmpty && cloudLogKeyValue.isNotEmpty;
+
+  /// Supabase project URL for the cloud error log.
+  String get cloudLogUrl => cloudLogUrlValue;
+
+  /// Publishable (insert-only) key for the cloud error log. Never log this.
+  String get cloudLogKey => cloudLogKeyValue;
 }

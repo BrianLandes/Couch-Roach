@@ -153,4 +153,40 @@ void main() {
       base.deleteSync(recursive: true);
     });
   });
+
+  group('remote', () {
+    test('receives warnings and errors with their fields, never info',
+        () async {
+      final got = <({
+        DateTime at,
+        String level,
+        String? source,
+        String message,
+        String? stack,
+      })>[];
+      service
+        ..verbose = true
+        ..remote = got.add;
+
+      service.info('routine', source: 'A');
+      service.warn('careful', source: 'B');
+      service.logError(StateError('boom'),
+          stackTrace: StackTrace.current, source: 'C', message: 'failed');
+
+      expect(got.map((e) => (e.level, e.source)), [
+        ('warn', 'B'),
+        ('error', 'C'),
+      ]);
+      expect(got.last.message, contains('failed'));
+      expect(got.last.message, contains('boom'));
+      expect(got.last.stack, isNotNull);
+    });
+
+    test('a throwing remote never breaks local logging', () async {
+      service.remote = (_) => throw StateError('sink down');
+      service.warn('still logged', source: 'X');
+      await service.flush();
+      expect(errorLogContents(), contains('still logged'));
+    });
+  });
 }

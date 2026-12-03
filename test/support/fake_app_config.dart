@@ -17,6 +17,9 @@ class FakeAppConfig implements AppConfig {
     this.hasAlexaInbox = true,
     this.inboxBaseUrl = 'https://inbox.test',
     this.inboxToken = 'test-token',
+    this.hasCloudLog = true,
+    this.cloudLogUrl = 'https://logs.test',
+    this.cloudLogKey = 'sb_publishable_test',
   });
 
   @override
@@ -33,4 +36,13 @@ class FakeAppConfig implements AppConfig {
 
   @override
   final String inboxToken;
+
+  @override
+  final bool hasCloudLog;
+
+  @override
+  final String cloudLogUrl;
+
+  @override
+  final String cloudLogKey;
 }

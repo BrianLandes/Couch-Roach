@@ -9,6 +9,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'src/app.dart';
 import 'src/core/input/input_mode.dart';
+import 'src/core/logging/cloud_log_sink.dart';
 import 'src/core/logging/error_log_service.dart';
 import 'src/core/settings/settings_service.dart';
 import 'src/core/storage/storage_manager.dart';
@@ -63,6 +64,14 @@ void main() {
       FlutterError.onError = log.onFlutterError;
       PlatformDispatcher.instance.onError = log.onPlatformError;
 
+      // Copy warnings/errors to the cloud log table when it's configured
+      // (CLOUD_LOG_URL / CLOUD_LOG_KEY); a no-op build otherwise.
+      final cloudLog = getIt<CloudLogSink>();
+      if (cloudLog.enabled) {
+        log.remote = cloudLog.add;
+        cloudLog.start();
+      }
+
       // Spawn the invisible sidecars (qBittorrent-nox daemon + Jackett indexer)
       // and shut them down when the window closes. Non-fatal: if they can't
       // start, the app still runs (local playback works; acquisition is just
@@ -76,6 +85,7 @@ void main() {
       Future<void> shutdownSidecars() async {
         await daemon.stop();
         await jackett.stop();
+        await cloudLog.close(); // last attempt to send buffered errors
       }
 
       await initFullscreenWindow(onClose: shutdownSidecars);
